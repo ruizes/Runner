@@ -92,6 +92,9 @@
           <div class="sk-cube3 sk-cube"></div>
         </div>
     </div>
+    <button type="button" id="globalLeaderboardBtn" class="btn btn-primary btn-lg" style="position: fixed; top: 20px; right: 20px; z-index: 9999; opacity: 0.8;">
+        <i class="fa fa-trophy"></i> 排行榜
+    </button>
     <div class="modal fade" id="myModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -141,6 +144,7 @@
                                 注意: 请安装
                                 <a target="_blank" href="https://github.com/ChengOrangeJu/WebExtensionWallet" style="color: red;">星云钱包拓展</a>
                             </div>
+                            <button type="button" class="btn btn-success" id="showLeaderboardBtn">查看排行榜</button>
                             <button type="button" class="btn btn-info" id="submitbutton">保存记录</button>
                             <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
                         </div>
@@ -192,6 +196,73 @@
                         <div style="display:none;" id="dappIndex"></div>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="leaderboardModal" tabindex="-1" role="dialog" aria-labelledby="leaderboardModalLabel">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    <h3 class="modal-title" id="leaderboardModalLabel">排行榜</h3>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs" role="tablist">
+                        <li role="presentation" class="active">
+                            <a href="#friendTab" aria-controls="friendTab" role="tab" data-toggle="tab">好友排行</a>
+                        </li>
+                        <li role="presentation">
+                            <a href="#globalTab" aria-controls="globalTab" role="tab" data-toggle="tab">全国排行</a>
+                        </li>
+                    </ul>
+                    <div class="tab-content">
+                        <div role="tabpanel" class="tab-pane fade active in" id="friendTab">
+                            <div class="btn-group" role="group" style="margin: 15px 0;">
+                                <button type="button" class="btn btn-primary leaderboard-type-btn active" data-type="score" data-scope="friend">按分数</button>
+                                <button type="button" class="btn btn-default leaderboard-type-btn" data-type="distance" data-scope="friend">按距离</button>
+                                <button type="button" class="btn btn-default leaderboard-type-btn" data-type="coins" data-scope="friend">按金币</button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 15%;">排名</th>
+                                            <th style="width: 45%;">玩家</th>
+                                            <th style="width: 40%;" id="friendValueLabel">分数</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="friendLeaderboardBody">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div role="tabpanel" class="tab-pane fade" id="globalTab">
+                            <div class="btn-group" role="group" style="margin: 15px 0;">
+                                <button type="button" class="btn btn-primary leaderboard-type-btn active" data-type="score" data-scope="global">按分数</button>
+                                <button type="button" class="btn btn-default leaderboard-type-btn" data-type="distance" data-scope="global">按距离</button>
+                                <button type="button" class="btn btn-default leaderboard-type-btn" data-type="coins" data-scope="global">按金币</button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 15%;">排名</th>
+                                            <th style="width: 45%;">玩家</th>
+                                            <th style="width: 40%;" id="globalValueLabel">分数</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="globalLeaderboardBody">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                </div>
             </div>
         </div>
     </div>
