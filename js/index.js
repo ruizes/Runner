@@ -118,6 +118,23 @@ function readFile() {
 };
 
 $(function () {
+  $("#globalLeaderboardBtn").click(function () {
+    $("#leaderboardModal").modal("show");
+  });
+
+  $("#showLeaderboardBtn").click(function () {
+    $("#myModal").modal("hide");
+    var score = parseInt($("#scoreSpan").val());
+    var distance = parseInt($("#distanceSpan").val());
+    var coin = parseInt($("#coinSpan").val());
+    if (typeof LeaderboardManager !== "undefined") {
+      LeaderboardManager.updatePlayerScore(score, distance, coin);
+    }
+    setTimeout(function () {
+      $("#leaderboardModal").modal("show");
+    }, 300);
+  });
+
   $("#submitbutton").click(function () {
     var NebPay = require("nebpay");
     var nebPay = new NebPay();
@@ -125,6 +142,10 @@ $(function () {
     var distance = parseInt($("#distanceSpan").val());
     var coin = parseInt($("#coinSpan").val());
     var sdchash = $("#sdchash").val();
+
+    if (typeof LeaderboardManager !== "undefined") {
+      LeaderboardManager.updatePlayerScore(score, distance, coin);
+    }
 
     var to = dappAddress1;
     var value = "0";
@@ -475,3 +496,288 @@ var toast = function (msg, duration) {
     }, d * 1000);
   }, duration);
 };
+
+var LeaderboardManager = {
+  STORAGE_KEY: "nas_runner_leaderboard",
+  FRIENDS_KEY: "nas_runner_friends",
+
+  playerNames: [
+    "疾风忍者", "闪电侠", "追风者", "极速小子", "飞天遁地",
+    "无影步", "凌波微步", "踏雪无痕", "流星赶月", "追风少年",
+    "疾速先锋", "雷霆万钧", "风驰电掣", "逐日追风", "逸尘绝尘",
+    "蹑影追风", "星驰电掣", "潮鸣电掣", "逐电追风", "流星赶月"
+  ],
+
+  init: function () {
+    var self = this;
+    if (!localStorage.getItem(self.STORAGE_KEY)) {
+      self.generateMockData();
+    }
+    self.initFriends();
+    self.bindEvents();
+  },
+
+  generateMockData: function () {
+    var self = this;
+    var players = [];
+    for (var i = 0; i < 50; i++) {
+      var player = {
+        address: self.generateRandomAddress(),
+        name: self.playerNames[i % self.playerNames.length] + (Math.floor(i / self.playerNames.length) > 0 ? Math.floor(i / self.playerNames.length) : ""),
+        score: Math.floor(Math.random() * 50000) + 1000,
+        distance: Math.floor(Math.random() * 5000) + 100,
+        coins: Math.floor(Math.random() * 1000) + 50,
+        isFriend: false,
+        timestamp: Date.now() - Math.floor(Math.random() * 7 * 24 * 60 * 60 * 1000)
+      };
+      players.push(player);
+    }
+    localStorage.setItem(self.STORAGE_KEY, JSON.stringify(players));
+  },
+
+  initFriends: function () {
+    var self = this;
+    var friends = localStorage.getItem(self.FRIENDS_KEY);
+    if (!friends) {
+      var players = self.getAllPlayers();
+      var friendCount = Math.min(10, players.length);
+      var friendIndices = [];
+      while (friendIndices.length < friendCount) {
+        var idx = Math.floor(Math.random() * players.length);
+        if (friendIndices.indexOf(idx) === -1) {
+          friendIndices.push(idx);
+          players[idx].isFriend = true;
+        }
+      }
+      localStorage.setItem(self.STORAGE_KEY, JSON.stringify(players));
+      localStorage.setItem(self.FRIENDS_KEY, JSON.stringify(friendIndices.map(function (i) { return players[i].address; })));
+    }
+  },
+
+  generateRandomAddress: function () {
+    var chars = "abcdef0123456789";
+    var addr = "n1";
+    for (var i = 0; i < 33; i++) {
+      addr += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return addr;
+  },
+
+  getAllPlayers: function () {
+    var self = this;
+    var data = localStorage.getItem(self.STORAGE_KEY);
+    return data ? JSON.parse(data) : [];
+  },
+
+  getFriends: function () {
+    var self = this;
+    var friendAddrs = localStorage.getItem(self.FRIENDS_KEY);
+    if (!friendAddrs) return [];
+    friendAddrs = JSON.parse(friendAddrs);
+    var players = self.getAllPlayers();
+    return players.filter(function (p) {
+      return friendAddrs.indexOf(p.address) !== -1;
+    });
+  },
+
+  getLeaderboard: function (scope, type) {
+    var self = this;
+    var players;
+    if (scope === "friend") {
+      players = self.getFriends();
+    } else {
+      players = self.getAllPlayers();
+    }
+
+    var myAddress = $.cookie("myaddress");
+    if (myAddress && myAddress !== "null" && myAddress !== "undefined") {
+      var myScore = GEMIOLI.Utils.getInt("score", 0);
+      var myCoins = GEMIOLI.Utils.getInt("coins", 0);
+      var myDistance = Math.floor(myScore / 100);
+
+      var myPlayerIndex = players.findIndex(function (p) { return p.address === myAddress; });
+      var myPlayer = {
+        address: myAddress,
+        name: "我",
+        score: myScore,
+        distance: myDistance,
+        coins: myCoins,
+        isFriend: false,
+        isMe: true,
+        timestamp: Date.now()
+      };
+
+      if (myPlayerIndex >= 0) {
+        players[myPlayerIndex] = myPlayer;
+      } else {
+        players.push(myPlayer);
+      }
+    }
+
+    players.sort(function (a, b) {
+      var valA, valB;
+      switch (type) {
+        case "distance":
+          valA = a.distance;
+          valB = b.distance;
+          break;
+        case "coins":
+          valA = a.coins;
+          valB = b.coins;
+          break;
+        case "score":
+        default:
+          valA = a.score;
+          valB = b.score;
+          break;
+      }
+      if (valB !== valA) {
+        return valB - valA;
+      }
+      return b.timestamp - a.timestamp;
+    });
+
+    return players.map(function (player, index) {
+      player.rank = index + 1;
+      return player;
+    });
+  },
+
+  renderLeaderboard: function (scope, type) {
+    var self = this;
+    var players = self.getLeaderboard(scope, type);
+    var tbodyId = scope === "friend" ? "#friendLeaderboardBody" : "#globalLeaderboardBody";
+    var labelId = scope === "friend" ? "#friendValueLabel" : "#globalValueLabel";
+
+    var valueLabel = "分数";
+    var valueSuffix = "分";
+    switch (type) {
+      case "distance":
+        valueLabel = "距离";
+        valueSuffix = "米";
+        break;
+      case "coins":
+        valueLabel = "金币";
+        valueSuffix = "个";
+        break;
+    }
+    $(labelId).text(valueLabel);
+
+    var html = "";
+    for (var i = 0; i < Math.min(20, players.length); i++) {
+      var player = players[i];
+      var value;
+      switch (type) {
+        case "distance":
+          value = player.distance;
+          break;
+        case "coins":
+          value = player.coins;
+          break;
+        case "score":
+        default:
+          value = player.score;
+          break;
+      }
+
+      var rankClass = "";
+      var rankIcon = "";
+      if (player.rank === 1) {
+        rankClass = "success";
+        rankIcon = '<i class="fa fa-trophy" style="color: gold;"></i> ';
+      } else if (player.rank === 2) {
+        rankClass = "info";
+        rankIcon = '<i class="fa fa-trophy" style="color: silver;"></i> ';
+      } else if (player.rank === 3) {
+        rankClass = "warning";
+        rankIcon = '<i class="fa fa-trophy" style="color: #cd7f32;"></i> ';
+      }
+
+      var rowClass = player.isMe ? "info" : rankClass;
+      var nameDisplay = player.isMe ? '<strong style="color: #337ab7;">' + player.name + '</strong>' : player.name;
+
+      html += '<tr class="' + rowClass + '">';
+      html += '<td>' + rankIcon + player.rank + '</td>';
+      html += '<td>' + nameDisplay + '</td>';
+      html += '<td>' + value.toLocaleString() + valueSuffix + '</td>';
+      html += '</tr>';
+    }
+
+    $(tbodyId).html(html);
+  },
+
+  bindEvents: function () {
+    var self = this;
+
+    $(".leaderboard-type-btn").click(function () {
+      var btn = $(this);
+      var type = btn.data("type");
+      var scope = btn.data("scope");
+
+      var container = btn.closest(".btn-group");
+      container.find(".leaderboard-type-btn").removeClass("btn-primary active").addClass("btn-default");
+      btn.removeClass("btn-default").addClass("btn-primary active");
+
+      self.renderLeaderboard(scope, type);
+    });
+
+    $('a[href="#friendTab"]').on("shown.bs.tab", function () {
+      self.renderLeaderboard("friend", "score");
+      $(".leaderboard-type-btn[data-scope='friend']").removeClass("btn-default").addClass("btn-primary active");
+      $(".leaderboard-type-btn[data-scope='friend']:not(:first)").removeClass("btn-primary active").addClass("btn-default");
+    });
+
+    $('a[href="#globalTab"]').on("shown.bs.tab", function () {
+      self.renderLeaderboard("global", "score");
+      $(".leaderboard-type-btn[data-scope='global']").removeClass("btn-default").addClass("btn-primary active");
+      $(".leaderboard-type-btn[data-scope='global']:not(:first)").removeClass("btn-primary active").addClass("btn-default");
+    });
+
+    $('#leaderboardModal').on('show.bs.modal', function () {
+      self.renderLeaderboard("friend", "score");
+      self.renderLeaderboard("global", "score");
+    });
+  },
+
+  updatePlayerScore: function (score, distance, coins) {
+    var self = this;
+    var myAddress = $.cookie("myaddress");
+    if (!myAddress || myAddress === "null" || myAddress === "undefined") {
+      return;
+    }
+
+    var players = self.getAllPlayers();
+    var playerIndex = players.findIndex(function (p) { return p.address === myAddress; });
+
+    if (playerIndex >= 0) {
+      if (score > players[playerIndex].score) {
+        players[playerIndex].score = score;
+      }
+      if (distance > players[playerIndex].distance) {
+        players[playerIndex].distance = distance;
+      }
+      if (coins > players[playerIndex].coins) {
+        players[playerIndex].coins = coins;
+      }
+      players[playerIndex].timestamp = Date.now();
+    } else {
+      var player = {
+        address: myAddress,
+        name: "我",
+        score: score,
+        distance: distance,
+        coins: coins,
+        isFriend: false,
+        isMe: true,
+        timestamp: Date.now()
+      };
+      players.push(player);
+    }
+
+    localStorage.setItem(self.STORAGE_KEY, JSON.stringify(players));
+  }
+};
+
+$(function () {
+  LeaderboardManager.init();
+});
