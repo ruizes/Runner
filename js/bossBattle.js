@@ -7,7 +7,7 @@
         bossHealth: 10,
         bossMaxHealth: 10,
         bossDistance: 500,
-        nextBossDistance: 400000,
+        nextBossDistance: 0,
         bossSpeed: 0.8,
         attackCooldown: 0,
         bossUIText: null,
@@ -29,6 +29,7 @@
     var ATTACK_COOLDOWN = 15;
     var COMBO_WINDOW = 30;
     var WARNING_DISTANCE = 300000;
+    var SWIPE_THRESHOLD = 40;
 
     function createGorillaBoss() {
         var bossGroup = new THREE.Object3D();
@@ -385,7 +386,6 @@
 
     var originalUpdate;
     var originalPrepend;
-    var originalSwipeHandler;
 
     function extendGame() {
         if (typeof GEMIOLI === 'undefined' || !GEMIOLI.Play) {
@@ -402,10 +402,11 @@
                 
                 BossBattle.isActive = false;
                 BossBattle.boss = null;
-                BossBattle.nextBossDistance = BOSS_TRIGGER_INTERVAL;
+                BossBattle.nextBossDistance = 0;
                 BossBattle.bossDefeated = false;
                 BossBattle.warningShown = false;
                 BossBattle.comboCount = 0;
+                BossBattle.attackCooldown = 0;
                 
                 hideBossUI();
                 
@@ -425,7 +426,7 @@
                 if (!BossBattle.isActive && !BossBattle.bossDefeated) {
                     var distanceToNextBoss = BossBattle.nextBossDistance - distance;
                     
-                    if (distanceToNextBoss < WARNING_DISTANCE && distanceToNextBoss > 0 && !BossBattle.warningShown) {
+                    if (distanceToNextBoss < WARNING_DISTANCE && distanceToNextBoss > 0 && !BossBattle.warningShown && BossBattle.nextBossDistance > 0) {
                         showWarning(game);
                     }
                     
@@ -497,58 +498,80 @@
             };
         }
 
-        if (typeof GEMIOLI !== 'undefined' && GEMIOLI.Play) {
-            var originalOnKeyDown = null;
-            var originalOnSwipe = null;
-            
-            var checkInput = function() {
-                if (BossBattle.isActive) {
-                    if (typeof window !== 'undefined' && window.lastSwipe) {
-                        if (window.lastSwipe === 1) {
-                            hitBoss(GEMIOLI.Application ? GEMIOLI.Application.currentState : null);
-                            window.lastSwipe = 0;
-                        }
-                    }
+        var checkInput = function() {
+            if (BossBattle.isActive) {
+                if (typeof window !== 'undefined' && window.bossAttackPending) {
+                    hitBoss(GEMIOLI.Application ? GEMIOLI.Application.currentState : null);
+                    window.bossAttackPending = false;
                 }
-                requestAnimationFrame(checkInput);
-            };
-            checkInput();
-        }
+            }
+            requestAnimationFrame(checkInput);
+        };
+        checkInput();
     }
+
+    var touchState = {
+        startX: 0,
+        startY: 0,
+        isTracking: false
+    };
+
+    document.addEventListener('keydown', function(e) {
+        if (BossBattle.isActive) {
+            if (e.keyCode === 38 || e.keyCode === 87) {
+                window.bossAttackPending = true;
+            }
+        }
+    }, false);
+
+    document.addEventListener('touchstart', function(e) {
+        if (e.touches && e.touches.length > 0) {
+            touchState.startX = e.touches[0].clientX;
+            touchState.startY = e.touches[0].clientY;
+            touchState.isTracking = true;
+        }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function(e) {
+    }, { passive: true });
+
+    document.addEventListener('touchend', function(e) {
+        if (!touchState.isTracking) return;
+        if (!BossBattle.isActive) {
+            touchState.isTracking = false;
+            return;
+        }
+        
+        if (e.changedTouches && e.changedTouches.length > 0) {
+            var endX = e.changedTouches[0].clientX;
+            var endY = e.changedTouches[0].clientY;
+            
+            var deltaX = endX - touchState.startX;
+            var deltaY = endY - touchState.startY;
+            
+            var absDeltaX = Math.abs(deltaX);
+            var absDeltaY = Math.abs(deltaY);
+            
+            if (absDeltaX < SWIPE_THRESHOLD && absDeltaY < SWIPE_THRESHOLD) {
+                touchState.isTracking = false;
+                return;
+            }
+            
+            if (absDeltaY > absDeltaX) {
+                if (deltaY < -SWIPE_THRESHOLD) {
+                    window.bossAttackPending = true;
+                }
+            }
+        }
+        
+        touchState.isTracking = false;
+    }, { passive: true });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', extendGame);
     } else {
         extendGame();
     }
-
-    document.addEventListener('keydown', function(e) {
-        if (BossBattle.isActive) {
-            if (e.keyCode === 38 || e.keyCode === 87) {
-                window.lastSwipe = 1;
-            }
-        }
-    }, true);
-
-    var touchStartY = 0;
-    document.addEventListener('touchstart', function(e) {
-        if (e.touches && e.touches.length > 0) {
-            touchStartY = e.touches[0].clientY;
-        }
-    }, { passive: true });
-
-    document.addEventListener('touchend', function(e) {
-        if (BossBattle.isActive && e.changedTouches && e.changedTouches.length > 0) {
-            var touchEndY = e.changedTouches[0].clientY;
-            var deltaY = touchStartY - touchEndY;
-            
-            if (Math.abs(deltaY) > 30) {
-                if (deltaY > 0) {
-                    window.lastSwipe = 1;
-                }
-            }
-        }
-    }, { passive: true });
 
     window.BossBattle = BossBattle;
 
